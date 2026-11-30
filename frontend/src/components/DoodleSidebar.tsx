@@ -399,70 +399,71 @@ export const DoodleSidebar: React.FC = () => {
       {/* ─────────────────────────────────────────────────────────────
           MOBILE TOP NAVBAR & DRAWER
       ────────────────────────────────────────────────────────────── */}
-      <header className="md:hidden sticky top-0 left-0 right-0 h-14 bg-[#faf7f0]/95 dark:bg-[#15161c]/95 backdrop-blur-xl border-b-2 border-stone-900 dark:border-stone-700 shadow-[0_2px_0px_#1c1917] dark:shadow-[0_2px_0px_#000000] px-3 sm:px-4 flex items-center justify-between z-40 transition-colors">
+      <header className="md:hidden sticky top-0 left-0 right-0 h-14 bg-[#faf7f0]/95 dark:bg-[#15161c]/95 backdrop-blur-xl border-b-2 border-stone-900 dark:border-stone-700 shadow-[0_2px_0px_#1c1917] dark:shadow-[0_2px_0px_#000000] px-2 min-[390px]:px-3 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-40 transition-colors">
         <button
           type="button"
           onClick={() => setProfileModalOpen(true)}
-          className="flex items-center gap-2 text-left group cursor-pointer focus:outline-hidden"
+          className="flex items-center gap-1.5 sm:gap-2 text-left group cursor-pointer focus:outline-hidden min-w-0"
           title="Click to view full profile details & bio"
         >
-          <div className="w-8 h-8 rounded-full overflow-hidden border-2 border-[#8b2323] shrink-0 group-hover:scale-105 transition-transform shadow-[1.5px_1.5px_0px_#1c1917]">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden border-2 border-[#8b2323] shrink-0 group-hover:scale-105 transition-transform shadow-[1.5px_1.5px_0px_#1c1917]">
             <img
               src={profilePhoto}
               alt="Pranav Shende"
               className="w-full h-full object-cover scale-[1.7] translate-y-0.5"
             />
           </div>
-          <div>
-            <span className="font-bold text-sm text-stone-950 dark:text-stone-50 leading-none block group-hover:text-[#8b2323] dark:group-hover:text-red-400 transition-colors">
-              Pranav Shende
+          <div className="min-w-0">
+            <span className="font-bold text-xs sm:text-sm text-stone-950 dark:text-stone-50 leading-none block group-hover:text-[#8b2323] dark:group-hover:text-red-400 transition-colors truncate">
+              Pranav<span className="hidden min-[420px]:inline"> Shende</span>
             </span>
-            <span className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold leading-none block mt-0.5 font-mono">
-              Open to Work • Details
+            <span className="text-[9px] sm:text-[10px] text-blue-700 dark:text-blue-300 font-semibold leading-none block mt-0.5 font-mono truncate">
+              Open to Work<span className="hidden min-[420px]:inline"> • Details</span>
             </span>
           </div>
         </button>
 
-        <div className="flex items-center gap-1 sm:gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Book a Call Button in Phone / Mobile Navbar */}
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-contact-modal'))}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#8b2323] hover:bg-[#721c1c] text-white text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[0.5px] hover:translate-y-[0.5px] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer font-sans shrink-0"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 min-[390px]:px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#8b2323] hover:bg-[#721c1c] text-white text-[10px] sm:text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[0.5px] hover:translate-y-[0.5px] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer font-sans shrink-0"
             title="Book a Call / Schedule a Consultation"
           >
-            <PhoneCall className="w-3.5 h-3.5 text-white shrink-0" />
+            <PhoneCall className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-white shrink-0" />
             <span className="leading-none pt-0.5 whitespace-nowrap">Book a Call</span>
           </button>
 
-          {/* Resume Quick Action in Mobile Top Nav */}
+          {/* Resume Quick Action in Phone / Mobile Top Nav */}
           <a
             href={resumeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:opacity-90 active:scale-95 transition-all cursor-pointer font-mono"
+            onClick={() => api.trackResumeDownload().catch(() => {})}
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 min-[390px]:px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-[10px] sm:text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:opacity-90 active:scale-95 transition-all cursor-pointer font-mono shrink-0"
             title="Open Pranav's Resume on Google Drive"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Resume</span>
+            <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span className="leading-none pt-0.5 whitespace-nowrap">Resume</span>
           </a>
 
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border-2 border-stone-900 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_#1c1917] dark:hover:shadow-[1px_1px_0px_#000000] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all cursor-pointer shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl border-2 border-stone-900 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_#1c1917] dark:hover:shadow-[1px_1px_0px_#000000] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all cursor-pointer shrink-0"
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
             aria-label="Toggle dark mode"
           >
-            {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-stone-800" />}
+            {isDark ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-stone-800" />}
           </button>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="w-9 h-9 flex items-center justify-center rounded-xl border-2 border-stone-900 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_#1c1917] dark:hover:shadow-[1px_1px_0px_#000000] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all cursor-pointer shrink-0 focus:outline-hidden"
+            className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl border-2 border-stone-900 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 shadow-[2px_2px_0px_#1c1917] dark:shadow-[2px_2px_0px_#000000] hover:translate-x-0.5 hover:translate-y-0.5 hover:shadow-[1px_1px_0px_#1c1917] dark:hover:shadow-[1px_1px_0px_#000000] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all cursor-pointer shrink-0 focus:outline-hidden"
             aria-label="Toggle navigation menu"
           >
-            {mobileMenuOpen ? <X className="w-4 h-4 text-[#8b2323]" /> : <Menu className="w-4 h-4" />}
+            {mobileMenuOpen ? <X className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#8b2323]" /> : <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
           </button>
         </div>
       </header>

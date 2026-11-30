@@ -562,6 +562,7 @@ export const Home: React.FC = () => {
       contactEmail: 'pranavshende97@gmail.com',
       githubUrl: 'https://github.com/PranavShende',
       linkedinUrl: 'https://linkedin.com/in/pranavshende',
+      resumeDriveUrl: 'https://drive.google.com/drive/folders/1z3-tvjY5U1OP90Dls4IfLwV10E8e4qij?usp=sharing',
       hideBlogThumbnailsOnHome: false,
     };
   });
@@ -580,6 +581,7 @@ export const Home: React.FC = () => {
               contactEmail: s.contactEmail ?? prev.contactEmail,
               githubUrl: s.githubUrl ?? prev.githubUrl,
               linkedinUrl: s.linkedinUrl ?? prev.linkedinUrl,
+              resumeDriveUrl: s.resumeDriveUrl ?? prev.resumeDriveUrl,
               hideBlogThumbnailsOnHome: typeof s.hideBlogThumbnailsOnHome === 'boolean'
                 ? s.hideBlogThumbnailsOnHome
                 : s.hideBlogThumbnailsOnHome === 'true',
@@ -864,6 +866,17 @@ export const Home: React.FC = () => {
                 <PhoneCall className="w-3.5 h-3.5" />
                 <span>Book a Call</span>
               </button>
+              <a
+                href={siteSettings.resumeDriveUrl || 'https://drive.google.com/drive/folders/1z3-tvjY5U1OP90Dls4IfLwV10E8e4qij?usp=sharing'}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleResumeDownload}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border-2 border-stone-900 dark:border-stone-700 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-bold shadow-[2px_2px_0px_#1c1917] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all active:scale-95 shrink-0 whitespace-nowrap font-mono"
+                title="Open Pranav's Resume on Google Drive"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Resume</span>
+              </a>
               <a
                 href={siteSettings.linkedinUrl}
                 target="_blank"
