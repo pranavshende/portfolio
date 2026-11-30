@@ -20,23 +20,29 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           const normalized = id.replace(/\\/g, '/');
-          if (!normalized.includes('node_modules')) return;
-          if (normalized.includes('react-dom') || normalized.includes('react-router') || normalized.includes('/react/')) {
+          // Keep Rollup's virtual CommonJS helper inside react-vendor so shared vendor chunks
+          // never create circular import edges back from react-vendor.
+          if (normalized.includes('commonjsHelpers')) {
             return 'react-vendor';
           }
-          if (normalized.includes('framer-motion')) {
+          if (!normalized.includes('node_modules')) return;
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/') ||
+            normalized.includes('/node_modules/react-router/') ||
+            normalized.includes('/node_modules/react-router-dom/') ||
+            normalized.includes('/node_modules/@remix-run/')
+          ) {
+            return 'react-vendor';
+          }
+          if (normalized.includes('/node_modules/framer-motion/')) {
             return 'motion-vendor';
           }
-          if (normalized.includes('recharts') || normalized.includes('d3-')) {
-            return 'charts-vendor';
-          }
-          if (normalized.includes('lucide-react')) {
+          if (normalized.includes('/node_modules/lucide-react/')) {
             return 'icons-vendor';
           }
-          if (normalized.includes('react-markdown') || normalized.includes('remark-') || normalized.includes('unified') || normalized.includes('mdast') || normalized.includes('micromark')) {
-            return 'markdown-vendor';
-          }
-          if (normalized.includes('@radix-ui')) {
+          if (normalized.includes('/node_modules/@radix-ui/')) {
             return 'ui-vendor';
           }
         },

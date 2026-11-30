@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useLayoutEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -179,11 +179,15 @@ const checkInitialSkipLoader = (): boolean => {
 const App = () => {
   const [showSplash, setShowSplash] = useState(() => !checkInitialSkipLoader());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const preLoader = document.getElementById('pre-react-loader');
     if (preLoader) {
       preLoader.remove();
     }
+  }, []);
+
+  const handleSplashComplete = useCallback(() => {
+    setShowSplash(false);
   }, []);
 
   return (
@@ -196,7 +200,7 @@ const App = () => {
             <AppRoutes />
           </BrowserRouter>
           {showSplash && (
-            <InitialLoader onComplete={() => setShowSplash(false)} />
+            <InitialLoader onComplete={handleSplashComplete} />
           )}
         </ModeProvider>
       </TooltipProvider>

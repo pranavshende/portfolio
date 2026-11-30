@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ClassySpinner from "./ClassySpinner";
 
@@ -8,6 +8,8 @@ interface InitialLoaderProps {
 
 export const InitialLoader: React.FC<InitialLoaderProps> = ({ onComplete }) => {
   const [isVisible, setIsVisible] = useState(true);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     // Seamlessly hand off and remove static pre-react loader
@@ -16,18 +18,18 @@ export const InitialLoader: React.FC<InitialLoaderProps> = ({ onComplete }) => {
       preLoader.remove();
     }
 
-    // Crisp brief reveal on very first session visit (180ms + 180ms fade) without blocking interaction
+    // Crisp brief reveal on very first session visit (180ms + 180ms fade) without resetting on parent re-renders
     let completeTimer: ReturnType<typeof setTimeout>;
     const timer = setTimeout(() => {
       setIsVisible(false);
-      completeTimer = setTimeout(onComplete, 180);
+      completeTimer = setTimeout(() => onCompleteRef.current(), 180);
     }, 180);
 
     return () => {
       clearTimeout(timer);
       if (completeTimer) clearTimeout(completeTimer);
     };
-  }, [onComplete]);
+  }, []);
 
   return (
     <AnimatePresence mode="wait">
