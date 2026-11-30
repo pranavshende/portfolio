@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Briefcase, MapPin, Menu, X, ExternalLink, GraduationCap, Sun, Moon, Lock, Send, Download, PhoneCall } from 'lucide-react';
 import { useMode } from '@/contexts/ModeContext';
 import { api } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import profilePhoto from '../photo/profile_photo_wide.webp';
 
 // ── Hand-drawn outline doodle icons ──────────────────────────
@@ -118,6 +120,7 @@ const navItems: NavItem[] = [
 
 export const DoodleSidebar: React.FC = () => {
   const location = useLocation();
+  const queryClient = useQueryClient();
   const { isDark, toggleTheme } = useMode();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -233,6 +236,9 @@ export const DoodleSidebar: React.FC = () => {
                   <NavLink
                     key={item.name}
                     to={item.path}
+                    onMouseEnter={() => prefetchRoute(item.path, queryClient)}
+                    onFocus={() => prefetchRoute(item.path, queryClient)}
+                    onTouchStart={() => prefetchRoute(item.path, queryClient)}
                     className={`relative flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-150 ${
                       isActive
                         ? '!bg-[#8b2323] !text-white border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917]'
@@ -489,6 +495,9 @@ export const DoodleSidebar: React.FC = () => {
                 to={item.path}
                 title={item.name}
                 aria-label={item.name}
+                onMouseEnter={() => prefetchRoute(item.path, queryClient)}
+                onFocus={() => prefetchRoute(item.path, queryClient)}
+                onTouchStart={() => prefetchRoute(item.path, queryClient)}
                 className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full transition-all duration-150 ${
                   isActive
                     ? '!bg-[#8b2323] !text-white border-2 border-stone-900 shadow-[1.5px_1.5px_0px_#1c1917] scale-105'
@@ -542,6 +551,9 @@ export const DoodleSidebar: React.FC = () => {
                     <NavLink
                       key={item.name}
                       to={item.path}
+                      onMouseEnter={() => prefetchRoute(item.path, queryClient)}
+                      onFocus={() => prefetchRoute(item.path, queryClient)}
+                      onTouchStart={() => prefetchRoute(item.path, queryClient)}
                       onClick={() => setMobileMenuOpen(false)}
                       className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-bold transition-all ${
                         isActive

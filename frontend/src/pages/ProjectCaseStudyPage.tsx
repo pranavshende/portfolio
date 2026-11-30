@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
@@ -6,11 +6,12 @@ import {
   Layers, Terminal, Calendar, User, Share2, Copy, Check, ArrowUpRight, BookOpen, Eye,
   Server, Database, Smartphone, Cpu, ShieldCheck, List, ChevronRight
 } from 'lucide-react';
-import { DoodleLayout } from '@/components/DoodleLayout';
+import { useQueryClient } from '@tanstack/react-query';
 import { PageSeo } from '@/components/PageSeo';
 import useAnalytics from '@/hooks/useAnalytics';
 import useProjectStats from '@/hooks/useProjectStats';
-import { api } from '@/lib/api';
+import { useProjectDetailQuery } from '@/hooks/usePortfolioQueries';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import { LoadingThumbnail, resolveCustomPhoto } from '@/components/LoadingThumbnail';
 import jarvisBanner from '@/photo/jarvis_banner.webp';
 import electropathyBanner from '@/photo/electropathy_banner.webp';
@@ -423,35 +424,15 @@ export const ProjectCaseStudyPage: React.FC = () => {
   useAnalytics();
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { getProjectViews, recordView } = useProjectStats();
   const [copied, setCopied] = React.useState(false);
-  const [customCover, setCustomCover] = React.useState<string | null>(() => {
-    if (!slug) return null;
-    const clean = slug.toLowerCase();
-    return CASE_STUDIES[clean]?.image || null;
-  });
 
   useEffect(() => {
     if (slug) {
       recordView(slug);
     }
   }, [slug, recordView]);
-
-  // Fetch dynamic CMS thumbnail if updated in admin
-  useEffect(() => {
-    if (!slug) return;
-    api.getProject(slug)
-      .then((res: any) => {
-        const p = res?.data;
-        if (p) {
-          const raw = p.projectPageThumbnailUrl || p.bannerUrl || p.thumbnailUrl || p.imageUrl;
-          if (raw && typeof raw === 'string' && raw.trim() !== '' && !raw.includes('photo-1555066931-4365d14bab8c')) {
-            setCustomCover(raw.trim());
-          }
-        }
-      })
-      .catch(() => {});
-  }, [slug]);
 
   // Match by slug or alias
   const project = useMemo(() => {
@@ -464,6 +445,23 @@ export const ProjectCaseStudyPage: React.FC = () => {
     }
     return null;
   }, [slug]);
+
+  const { data: liveProject } = useProjectDetailQuery(slug);
+
+  const customCover = useMemo<string | null>(() => {
+    if (liveProject) {
+      const raw =
+        liveProject.projectPageThumbnailUrl ||
+        liveProject.bannerUrl ||
+        liveProject.thumbnailUrl ||
+        liveProject.imageUrl;
+      if (raw && typeof raw === 'string' && raw.trim() !== '' && !raw.includes('photo-1555066931-4365d14bab8c')) {
+        return raw.trim();
+      }
+    }
+    if (!slug) return null;
+    return CASE_STUDIES[slug.toLowerCase()]?.image || project?.image || null;
+  }, [liveProject, slug, project]);
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -481,7 +479,7 @@ export const ProjectCaseStudyPage: React.FC = () => {
 
   if (!project) {
     return (
-      <DoodleLayout>
+      <>
         <PageSeo
           title="Project Case Study Not Found | Pranav Shende"
           description="The requested engineering project case study could not be found."
@@ -502,12 +500,12 @@ export const ProjectCaseStudyPage: React.FC = () => {
             <span>View All Engineering Projects</span>
           </Link>
         </div>
-      </DoodleLayout>
+      </>
     );
   }
 
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title={`${project.title} | Case Study by Pranav Shende`}
         description={project.summary.slice(0, 160) + '...'}
@@ -606,6 +604,8 @@ export const ProjectCaseStudyPage: React.FC = () => {
               ) : (
                 <Link
                   to={project.demoUrl}
+                  onMouseEnter={() => prefetchRoute(project.demoUrl!, queryClient)}
+                  onFocus={() => prefetchRoute(project.demoUrl!, queryClient)}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8b2323] text-white text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:bg-[#721c1c] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -629,6 +629,8 @@ export const ProjectCaseStudyPage: React.FC = () => {
             {project.relatedBlogSlug && (
               <Link
                 to={`/blog/${project.relatedBlogSlug}`}
+                onMouseEnter={() => prefetchRoute(`/blog/${project.relatedBlogSlug}`, queryClient)}
+                onFocus={() => prefetchRoute(`/blog/${project.relatedBlogSlug}`, queryClient)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-xs font-bold border-2 border-stone-900 dark:border-stone-700 shadow-[2px_2px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
               >
                 <BookOpen className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
@@ -847,6 +849,8 @@ export const ProjectCaseStudyPage: React.FC = () => {
             {prevProj ? (
               <Link
                 to={`/projects/${prevProj.slug}`}
+                onMouseEnter={() => prefetchRoute(`/projects/${prevProj.slug}`, queryClient)}
+                onFocus={() => prefetchRoute(`/projects/${prevProj.slug}`, queryClient)}
                 className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-stone-800/90 border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[0.5px] hover:translate-y-[0.5px] transition-all space-y-1 block group"
               >
                 <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 uppercase tracking-wider flex items-center gap-1 font-bold">
@@ -865,6 +869,8 @@ export const ProjectCaseStudyPage: React.FC = () => {
             {nextProj ? (
               <Link
                 to={`/projects/${nextProj.slug}`}
+                onMouseEnter={() => prefetchRoute(`/projects/${nextProj.slug}`, queryClient)}
+                onFocus={() => prefetchRoute(`/projects/${nextProj.slug}`, queryClient)}
                 className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-stone-800/90 border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[0.5px] hover:translate-y-[0.5px] transition-all space-y-1 block text-right group sm:ml-auto w-full"
               >
                 <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 uppercase tracking-wider flex items-center justify-end gap-1 font-bold">
@@ -886,6 +892,8 @@ export const ProjectCaseStudyPage: React.FC = () => {
         <div className="pt-4 flex flex-wrap items-center justify-between gap-4 border-t border-stone-200 dark:border-stone-700">
           <Link
             to="/projects"
+            onMouseEnter={() => prefetchRoute('/projects', queryClient)}
+            onFocus={() => prefetchRoute('/projects', queryClient)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 text-xs font-bold border-2 border-stone-900 dark:border-stone-700 shadow-[2px_2px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -894,6 +902,8 @@ export const ProjectCaseStudyPage: React.FC = () => {
 
           <Link
             to="/blog"
+            onMouseEnter={() => prefetchRoute('/blog', queryClient)}
+            onFocus={() => prefetchRoute('/blog', queryClient)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#8b2323] text-white text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:bg-[#721c1c] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
           >
             <span>Read Technical Articles</span>
@@ -901,7 +911,7 @@ export const ProjectCaseStudyPage: React.FC = () => {
           </Link>
         </div>
       </article>
-    </DoodleLayout>
+    </>
   );
 };
 

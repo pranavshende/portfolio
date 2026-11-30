@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DoodleLayout } from '@/components/DoodleLayout';
 import { PageSeo } from '@/components/PageSeo';
 import { 
   Gamepad2, Hexagon, Activity, TrainFront, Bird, Folder, Music, Globe, 
@@ -738,7 +737,7 @@ const RetroOSConsole: React.FC = () => {
 ───────────────────────────────────────────────────────────────────────────── */
 export const Arcade: React.FC = () => {
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title="Interactive Arcade Console & Mobile Simulator | Pranav Shende"
         description="Play retro games including Tetris, Snake, Flappy Bird, and explore interactive mobile app simulators built by Pranav Shende."
@@ -784,7 +783,7 @@ export const Arcade: React.FC = () => {
           THE RETRO OS CONSOLE (No outer box, B&W paper theme inside)
       ────────────────────────────────────────────────────────────── */}
       <RetroOSConsole />
-    </DoodleLayout>
+    </>
   );
 };
 

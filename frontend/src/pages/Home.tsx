@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -6,9 +6,19 @@ import {
   Lock, CheckCircle2, Download, Mail, GraduationCap, Layers, Target,
   ChevronLeft, ChevronRight, GitFork, Sparkles, Eye, TrendingUp, PhoneCall
 } from 'lucide-react';
-import { DoodleLayout } from '@/components/DoodleLayout';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import {
+  DEFAULT_SITE_SETTINGS,
+  useSiteSettingsQuery,
+  useProjectsQuery,
+  useProjectDetailQuery,
+  useBlogsManifestQuery,
+  useBlogPostsQuery,
+  useGithubReposQuery,
+} from '@/hooks/usePortfolioQueries';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import useAnalytics from '@/hooks/useAnalytics';
 import useBlogStats from '@/hooks/useBlogStats';
 import useProjectStats from '@/hooks/useProjectStats';
@@ -515,17 +525,109 @@ const FeaturedProjectCard: React.FC<FeaturedProjectCardProps> = ({
   );
 };
 
+const CASE_STUDY_SLUG_ALIASES: Record<string, string> = {
+  jarvis: 'jarvis-ai',
+  electropathy: 'electropathy-ai',
+  jansampark: 'jan-sampark',
+  'solar-analytics': 'solar-intelligence',
+  attrition: 'employee-attrition-ai',
+};
+
+const getCaseStudyPath = (projectId: string) =>
+  `/projects/${CASE_STUDY_SLUG_ALIASES[projectId] || projectId}`;
+
+const sortHomepageBlogs = (items: any[]) =>
+  [...items]
+    .sort((a, b) => {
+      const orderA = a.displayOrder && a.displayOrder > 0 ? a.displayOrder : 9999;
+      const orderB = b.displayOrder && b.displayOrder > 0 ? b.displayOrder : 9999;
+      if (orderA !== orderB) return orderA - orderB;
+      return new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime();
+    })
+    .slice(0, 10);
+
+const resolveFeaturedThumbnail = (p: any): string | undefined => {
+  const raw = p.featuredThumbnailUrl || p.thumbnailUrl || p.bannerUrl || p.imageUrl || p.coverImageUrl;
+  return resolveCustomPhoto(raw) || undefined;
+};
+
+const resolveProjectPageThumbnail = (p: any): string | undefined => {
+  const raw = p.projectPageThumbnailUrl || p.bannerUrl || p.thumbnailUrl || p.imageUrl || p.coverImageUrl;
+  return resolveCustomPhoto(raw) || undefined;
+};
+
 export const Home: React.FC = () => {
   useAnalytics();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { isDark } = useMode();
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [projectList, setProjectList] = useState<Project[]>(projects);
-  const [gitRepos, setGitRepos] = useState<any[]>(defaultRepos);
-  const [loadingRepos, setLoadingRepos] = useState<boolean>(false);
-  const [recentBlogs, setRecentBlogs] = useState<any[]>(defaultBlogs);
   const { getStats: getBlogStatsItem, recordImpressions: recordBlogImpressionsBatch } = useBlogStats();
   const { getProjectViews, recordView: recordProjectView } = useProjectStats();
+
+  const { data: siteSettings = DEFAULT_SITE_SETTINGS } = useSiteSettingsQuery();
+  const { data: dbProjects } = useProjectsQuery();
+  const { data: manifestBlogs } = useBlogsManifestQuery();
+  const { data: apiBlogs } = useBlogPostsQuery();
+  const { data: rawGithubRepos } = useGithubReposQuery();
+  const { data: selectedProjectDetail } = useProjectDetailQuery(
+    selectedProject?.id,
+    Boolean(selectedProject?.id && !selectedProject?.projectPageImage)
+  );
+
+  const projectList = useMemo<Project[]>(() => {
+    if (!dbProjects || dbProjects.length === 0) return projects;
+    const sorted = [...dbProjects].sort((a: any, b: any) => {
+      const orderA = a.orderIndex ?? a.displayOrder ?? 999;
+      const orderB = b.orderIndex ?? b.displayOrder ?? 999;
+      return orderA - orderB;
+    });
+    return sorted.map((p: any) => ({
+      id: p.slug || p.id,
+      client: p.client || 'Engineering Platform',
+      category: p.category || 'Software Engineering',
+      year: p.year || '2026',
+      title: p.title,
+      subtitle: p.subtitle || p.title,
+      description: p.description,
+      tech: Array.isArray(p.techStack) ? p.techStack : [],
+      highlights:
+        Array.isArray(p.highlights) && p.highlights.length > 0
+          ? p.highlights
+          : Array.isArray(p.keyFeatures)
+            ? p.keyFeatures
+            : [],
+      github: p.githubUrl,
+      demo: p.demoUrl || p.liveDemoUrl,
+      badge: p.badge || (p.featured || p.isFeatured ? 'Featured' : undefined),
+      image: resolveFeaturedThumbnail(p) || '',
+      projectPageImage: resolveProjectPageThumbnail(p) || '',
+      viewCount: typeof p.viewCount === 'number' ? p.viewCount : Number(p.viewCount) || 0,
+    }));
+  }, [dbProjects]);
+
+  const recentBlogs = useMemo(() => {
+    if (apiBlogs && apiBlogs.length > 0) return sortHomepageBlogs(apiBlogs);
+    if (manifestBlogs && manifestBlogs.length > 0) return sortHomepageBlogs(manifestBlogs);
+    return defaultBlogs;
+  }, [apiBlogs, manifestBlogs]);
+
+  const gitRepos = useMemo(() => {
+    if (!rawGithubRepos || rawGithubRepos.length === 0) return defaultRepos;
+    const featuredNames = ['SolarSalesAnalysis', 'HackNation_SKB-F17_SKB_P2', 'EmployeeAttritionSystem', 'tastifyy'];
+    const filtered = rawGithubRepos.filter((repo: any) => !repo.fork && !featuredNames.includes(repo.name));
+    return filtered.length > 0 ? filtered.slice(0, 10) : defaultRepos;
+  }, [rawGithubRepos]);
+
+  const selectedProjectImage = useMemo(() => {
+    if (!selectedProject) return undefined;
+    if (selectedProject.projectPageImage) return selectedProject.projectPageImage;
+    if (selectedProjectDetail) {
+      const resolved = resolveProjectPageThumbnail(selectedProjectDetail);
+      if (resolved) return resolved;
+    }
+    return selectedProject.image;
+  }, [selectedProject, selectedProjectDetail]);
 
   const projectSlider = useHorizontalSlider(projectList.length);
   const blogSlider = useHorizontalSlider(recentBlogs.length);
@@ -547,55 +649,6 @@ export const Home: React.FC = () => {
     }
   }, [selectedProject]);
 
-  // Dynamic Site Settings (Hero Greeting, Bio, Social destinations)
-  const [siteSettings, setSiteSettings] = useState(() => {
-    try {
-      const cached = localStorage.getItem('site_settings');
-      if (cached) {
-        return JSON.parse(cached);
-      }
-    } catch {}
-    return {
-      siteName: 'Pranav Shende Portfolio',
-      heroGreeting: "Hi there! I'm Pranav 👋",
-      heroBio: 'An aspiring forward deployed engineer dedicated to building scalable backend architectures and AI solutions.',
-      contactEmail: 'pranavshende97@gmail.com',
-      githubUrl: 'https://github.com/PranavShende',
-      linkedinUrl: 'https://linkedin.com/in/pranavshende',
-      resumeDriveUrl: 'https://drive.google.com/drive/folders/1z3-tvjY5U1OP90Dls4IfLwV10E8e4qij?usp=sharing',
-      hideBlogThumbnailsOnHome: false,
-    };
-  });
-
-  // Fetch dynamic settings from database
-  useEffect(() => {
-    api.getSettings()
-      .then((res: any) => {
-        const s = res?.data || res;
-        if (s && typeof s === 'object') {
-          setSiteSettings((prev: any) => {
-            const nextSettings = {
-              ...prev,
-              heroGreeting: s.heroGreeting ?? prev.heroGreeting,
-              heroBio: s.heroBio ?? prev.heroBio,
-              contactEmail: s.contactEmail ?? prev.contactEmail,
-              githubUrl: s.githubUrl ?? prev.githubUrl,
-              linkedinUrl: s.linkedinUrl ?? prev.linkedinUrl,
-              resumeDriveUrl: s.resumeDriveUrl ?? prev.resumeDriveUrl,
-              hideBlogThumbnailsOnHome: typeof s.hideBlogThumbnailsOnHome === 'boolean'
-                ? s.hideBlogThumbnailsOnHome
-                : s.hideBlogThumbnailsOnHome === 'true',
-            };
-            try {
-              localStorage.setItem('site_settings', JSON.stringify(nextSettings));
-            } catch {}
-            return nextSettings;
-          });
-        }
-      })
-      .catch(() => {});
-  }, []);
-
   const renderHeroGreeting = (greeting: string) => {
     if (!greeting) return null;
     if (greeting.includes('Pranav')) {
@@ -611,110 +664,9 @@ export const Home: React.FC = () => {
     return greeting;
   };
 
-  // Fetch dynamic projects from backend database with fallback to verified offline data
-  useEffect(() => {
-    const resolveFeaturedThumbnail = (p: any): string | undefined => {
-      const raw = p.featuredThumbnailUrl || p.thumbnailUrl || p.bannerUrl || p.imageUrl || p.coverImageUrl;
-      return resolveCustomPhoto(raw) || undefined;
-    };
-
-    const resolveProjectPageThumbnail = (p: any): string | undefined => {
-      const raw = p.projectPageThumbnailUrl || p.bannerUrl || p.thumbnailUrl || p.imageUrl || p.coverImageUrl;
-      return resolveCustomPhoto(raw) || undefined;
-    };
-
-    api.getProjects()
-      .then((res: any) => {
-        if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
-          const sorted = [...res.data].sort((a: any, b: any) => {
-            const orderA = a.orderIndex ?? a.displayOrder ?? 999;
-            const orderB = b.orderIndex ?? b.displayOrder ?? 999;
-            return orderA - orderB;
-          });
-
-          const mapped: Project[] = sorted.map((p: any) => ({
-            id: p.slug || p.id,
-            client: p.client || 'Engineering Platform',
-            category: p.category || 'Software Engineering',
-            year: p.year || '2026',
-            title: p.title,
-            subtitle: p.subtitle || p.title,
-            description: p.description,
-            tech: Array.isArray(p.techStack) ? p.techStack : [],
-            highlights: Array.isArray(p.highlights) && p.highlights.length > 0 
-              ? p.highlights 
-              : (Array.isArray(p.keyFeatures) ? p.keyFeatures : []),
-            github: p.githubUrl,
-            demo: p.demoUrl || p.liveDemoUrl,
-            badge: p.badge || (p.featured || p.isFeatured ? 'Featured' : undefined),
-            image: resolveFeaturedThumbnail(p) || '',
-            projectPageImage: resolveProjectPageThumbnail(p) || '',
-            viewCount: typeof p.viewCount === 'number' ? p.viewCount : (Number(p.viewCount) || 0),
-          }));
-
-          setProjectList(mapped);
-        }
-      })
-      .catch(() => {
-        // Silently preserve offline static projects
-      });
-  }, []);
-
-  // When selectedProject modal opens, fetch the latest live project details from API only if projectPageImage is not already cached
-  useEffect(() => {
-    if (!selectedProject?.id || selectedProject.projectPageImage) return;
-    api.getProject(selectedProject.id)
-      .then((res: any) => {
-        const p = res?.data;
-        if (p) {
-          const raw = p.projectPageThumbnailUrl || p.bannerUrl || p.thumbnailUrl || p.imageUrl;
-          const resolved = resolveCustomPhoto(raw);
-          if (resolved) {
-            setSelectedProject((prev) => (prev && prev.id === (p.slug || p.id)) ? { ...prev, projectPageImage: resolved } : prev);
-          }
-        }
-      })
-      .catch(() => {});
-  }, [selectedProject?.id]);
-
   const handleResumeDownload = () => {
     api.trackResumeDownload().catch(() => {});
   };
-
-  // Fetch recent blog posts for homepage showcase
-  useEffect(() => {
-    // 1. Instant local hydration from manifest
-    fetch('/blogs-manifest.json')
-      .then((r) => r.json())
-      .then((manifest: any[]) => {
-        if (Array.isArray(manifest) && manifest.length > 0) {
-          const sorted = [...manifest].sort((a, b) => {
-            const orderA = a.displayOrder && a.displayOrder > 0 ? a.displayOrder : 9999;
-            const orderB = b.displayOrder && b.displayOrder > 0 ? b.displayOrder : 9999;
-            if (orderA !== orderB) return orderA - orderB;
-            return (new Date(b.publishedAt || 0).getTime()) - (new Date(a.publishedAt || 0).getTime());
-          });
-          setRecentBlogs(sorted.slice(0, 10));
-        }
-      })
-      .catch(() => {});
-
-    // 2. Fetch fresh posts from API
-    api.getBlogPosts()
-      .then((res: any) => {
-        const raw = res?.data || (Array.isArray(res) ? res : []);
-        if (Array.isArray(raw) && raw.length > 0) {
-          const sorted = [...raw].sort((a, b) => {
-            const orderA = a.displayOrder && a.displayOrder > 0 ? a.displayOrder : 9999;
-            const orderB = b.displayOrder && b.displayOrder > 0 ? b.displayOrder : 9999;
-            if (orderA !== orderB) return orderA - orderB;
-            return (new Date(b.publishedAt || 0).getTime()) - (new Date(a.publishedAt || 0).getTime());
-          });
-          setRecentBlogs(sorted.slice(0, 10));
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   // Track impressions for blog cards shown in the home page slider
   useEffect(() => {
@@ -724,25 +676,8 @@ export const Home: React.FC = () => {
     }
   }, [recentBlogs, recordBlogImpressionsBatch]);
 
-  // Fetch real repositories from Pranav's GitHub account
-  useEffect(() => {
-    fetch('https://api.github.com/users/pranavshende/repos?sort=updated&per_page=100')
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          const featuredNames = ['SolarSalesAnalysis', 'HackNation_SKB-F17_SKB_P2', 'EmployeeAttritionSystem', 'tastifyy'];
-          const filtered = data.filter((repo: any) => !repo.fork && !featuredNames.includes(repo.name));
-          if (filtered.length > 0) {
-            setGitRepos(filtered.slice(0, 10));
-          }
-        }
-      })
-      .catch((err) => console.error(err))
-      .finally(() => setLoadingRepos(false));
-  }, []);
-
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title="Pranav Shende | Full Stack Developer & AI Engineer"
         description="Explore the portfolio of Pranav Shende, a Full Stack Developer and Forward Deployed Engineer building scalable backend systems, AI-powered applications, RAG solutions and production-ready software."
@@ -965,6 +900,8 @@ export const Home: React.FC = () => {
 
             <Link
               to="/projects"
+              onMouseEnter={() => prefetchRoute('/projects', queryClient)}
+              onFocus={() => prefetchRoute('/projects', queryClient)}
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#8b2323] hover:text-[#721c1c] transition-colors pl-2"
             >
               <span>View All Projects</span>
@@ -986,6 +923,7 @@ export const Home: React.FC = () => {
               views={getProjectViews(proj.id, proj.viewCount || 0)}
               onClick={() => {
                 recordProjectView(proj.id);
+                prefetchRoute(getCaseStudyPath(proj.id), queryClient);
                 setSelectedProject(proj);
               }}
             />
@@ -1051,6 +989,8 @@ export const Home: React.FC = () => {
 
             <Link
               to="/blog"
+              onMouseEnter={() => prefetchRoute('/blog', queryClient)}
+              onFocus={() => prefetchRoute('/blog', queryClient)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#8b2323] hover:bg-[#721c1c] text-white text-xs font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all cursor-pointer ml-1"
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -1072,6 +1012,8 @@ export const Home: React.FC = () => {
               <Link
                 key={post.id || post.slug}
                 to={`/blog/${post.slug}`}
+                onMouseEnter={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
+                onFocus={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
                 className="w-[280px] sm:w-[320px] md:w-[340px] shrink-0 snap-start group p-4 sm:p-5 rounded-3xl border-2 border-stone-900 dark:border-stone-700 bg-white/95 dark:bg-[#181920]/95 shadow-[3.5px_3.5px_0px_#1c1917] dark:shadow-[3.5px_3.5px_0px_#000000] hover:shadow-[1.5px_1.5px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-3">
@@ -1207,6 +1149,7 @@ export const Home: React.FC = () => {
             <div
               key={paper.id}
               onClick={() => navigate(paper.blogSlug)}
+              onMouseEnter={() => prefetchRoute(paper.blogSlug, queryClient)}
               className="w-[280px] sm:w-[320px] md:w-[350px] shrink-0 snap-start group relative p-3.5 sm:p-4 rounded-2xl border-2 border-stone-900 dark:border-stone-700 bg-white/95 dark:bg-[#181920]/95 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000] hover:shadow-[1.5px_1.5px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all cursor-pointer flex flex-col justify-between space-y-3"
             >
               <div className="space-y-2">
@@ -1524,9 +1467,9 @@ export const Home: React.FC = () => {
                 {/* Scrollable Modal Content */}
                 <div className="overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 flex-1 overscroll-contain">
                   {/* Image banner: displays project page thumbnail on this modal screen */}
-                  {(selectedProject.projectPageImage || selectedProject.image) && (
+                  {selectedProjectImage && (
                     <LoadingThumbnail
-                      src={selectedProject.projectPageImage || selectedProject.image}
+                      src={selectedProjectImage}
                       alt={selectedProject.title}
                       aspectClass="w-full aspect-video rounded-2xl border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917]"
                     />
@@ -1598,6 +1541,8 @@ export const Home: React.FC = () => {
                       ) : (
                         <Link
                           to={selectedProject.demo}
+                          onMouseEnter={() => prefetchRoute(selectedProject.demo!, queryClient)}
+                          onFocus={() => prefetchRoute(selectedProject.demo!, queryClient)}
                           className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#8b2323] hover:bg-[#721c1c] text-white text-xs sm:text-sm font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -1607,7 +1552,9 @@ export const Home: React.FC = () => {
                     )}
 
                     <Link
-                      to={`/projects/${selectedProject.id === 'jarvis' ? 'jarvis-ai' : selectedProject.id === 'electropathy' ? 'electropathy-ai' : selectedProject.id === 'jansampark' ? 'jan-sampark' : selectedProject.id === 'solar-analytics' ? 'solar-intelligence' : selectedProject.id === 'attrition' ? 'employee-attrition-ai' : selectedProject.id}`}
+                      to={getCaseStudyPath(selectedProject.id)}
+                      onMouseEnter={() => prefetchRoute(getCaseStudyPath(selectedProject.id), queryClient)}
+                      onFocus={() => prefetchRoute(getCaseStudyPath(selectedProject.id), queryClient)}
                       className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-amber-950 dark:text-amber-200 text-xs sm:text-sm font-bold border-2 border-stone-900 shadow-[2px_2px_0px_#1c1917] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
                     >
                       <ArrowUpRight className="w-4 h-4" />
@@ -1621,7 +1568,7 @@ export const Home: React.FC = () => {
         </AnimatePresence>,
         document.body
       )}
-    </DoodleLayout>
+    </>
   );
 };
 

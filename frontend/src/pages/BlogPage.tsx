@@ -5,9 +5,10 @@ import {
   Search, BookOpen, Clock, Calendar, ArrowRight, ArrowUpRight, 
   Sparkles, Tag, Layers, User, ChevronRight, Filter, Eye, TrendingUp
 } from 'lucide-react';
-import { DoodleLayout } from '@/components/DoodleLayout';
 import { PageSeo } from '@/components/PageSeo';
-import { api } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { useBlogsManifestQuery, useBlogPostsQuery } from '@/hooks/usePortfolioQueries';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import useAnalytics from '@/hooks/useAnalytics';
 import useBlogStats from '@/hooks/useBlogStats';
 
@@ -60,38 +61,21 @@ const CATEGORIES = [
 
 export const BlogPage: React.FC = () => {
   useAnalytics();
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const { getStats: getBlogStatsItem, recordImpressions: recordBlogImpressionsBatch } = useBlogStats();
 
-  useEffect(() => {
-    // 1. Instant local hydration from manifest
-    fetch('/blogs-manifest.json')
-      .then((r) => r.json())
-      .then((manifest: BlogPost[]) => {
-        if (Array.isArray(manifest) && manifest.length > 0) {
-          setPosts(sortPostsByDisplayOrder(manifest));
-          setLoading(false);
-        }
-      })
-      .catch(() => {});
+  const { data: manifestPosts, isLoading: isManifestLoading } = useBlogsManifestQuery();
+  const { data: apiPosts, isLoading: isApiPostsLoading } = useBlogPostsQuery();
 
-    // 2. Fetch fresh dynamic posts from API
-    api.getBlogPosts()
-      .then((res: any) => {
-        if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
-          setPosts(sortPostsByDisplayOrder(res.data));
-        } else if (Array.isArray(res) && res.length > 0) {
-          setPosts(sortPostsByDisplayOrder(res));
-        }
-      })
-      .catch((err) => {
-        console.warn('Failed to load blog posts from API:', err);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  const posts = useMemo<BlogPost[]>(() => {
+    if (apiPosts && apiPosts.length > 0) return sortPostsByDisplayOrder(apiPosts);
+    if (manifestPosts && manifestPosts.length > 0) return sortPostsByDisplayOrder(manifestPosts);
+    return [];
+  }, [apiPosts, manifestPosts]);
+
+  const loading = posts.length === 0 && (isManifestLoading || isApiPostsLoading);
 
   // Track impressions for visible blog cards
   useEffect(() => {
@@ -121,7 +105,7 @@ export const BlogPage: React.FC = () => {
   }, [posts, selectedCategory, searchQuery]);
 
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title="Technical Blog & Architectural Insights | Pranav Shende"
         description="In-depth engineering deep-dives, system design breakdowns, LLM architectures, and backend case studies by Pranav Shende."
@@ -249,7 +233,12 @@ export const BlogPage: React.FC = () => {
                 >
                   {/* Cover Image: only rendered if custom photo from Supabase bucket exists */}
                   {resolveCustomPhoto(post.coverImageUrl) ? (
-                    <Link to={`/blog/${post.slug}`} className="block">
+                    <Link
+                      to={`/blog/${post.slug}`}
+                      onMouseEnter={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
+                      onFocus={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
+                      className="block"
+                    >
                       <LoadingThumbnail
                         src={resolveCustomPhoto(post.coverImageUrl)}
                         alt={post.title}
@@ -296,7 +285,11 @@ export const BlogPage: React.FC = () => {
                       </div>
 
                       <h2 className="text-base sm:text-lg font-bold font-serif text-stone-900 dark:text-stone-100 group-hover:text-[#8b2323] dark:group-hover:text-rose-400 transition-colors line-clamp-2 leading-snug">
-                        <Link to={`/blog/${post.slug}`}>
+                        <Link
+                          to={`/blog/${post.slug}`}
+                          onMouseEnter={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
+                          onFocus={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
+                        >
                           {post.title}
                         </Link>
                       </h2>
@@ -315,6 +308,8 @@ export const BlogPage: React.FC = () => {
 
                       <Link
                         to={`/blog/${post.slug}`}
+                        onMouseEnter={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
+                        onFocus={() => prefetchRoute(`/blog/${post.slug}`, queryClient)}
                         className="inline-flex items-center gap-1 text-xs font-bold text-[#8b2323] dark:text-rose-400 group-hover:translate-x-0.5 transition-transform"
                       >
                         <span>Read</span>
@@ -328,7 +323,7 @@ export const BlogPage: React.FC = () => {
           </div>
         )}
       </div>
-    </DoodleLayout>
+    </>
   );
 };
 

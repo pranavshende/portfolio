@@ -7,9 +7,14 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { DoodleLayout } from '@/components/DoodleLayout';
 import { PageSeo } from '@/components/PageSeo';
-import { api } from '@/lib/api';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useBlogsManifestQuery,
+  useBlogPostsQuery,
+  useBlogPostDetailQuery,
+} from '@/hooks/usePortfolioQueries';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import useAnalytics from '@/hooks/useAnalytics';
 import useBlogStats from '@/hooks/useBlogStats';
 import profilePhoto from '@/photo/profile_photo_wide.webp';
@@ -87,62 +92,40 @@ export const BlogPostPage: React.FC = () => {
   useAnalytics();
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [post, setPost] = useState<BlogPost | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const queryClient = useQueryClient();
   const [copied, setCopied] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
   const { getStats: getBlogStatsItem, recordView: recordBlogViewAction } = useBlogStats();
 
-  const [allPosts, setAllPosts] = useState<BlogPost[]>([]);
   const [citationCopied, setCitationCopied] = useState(false);
+
+  const { data: manifestPosts, isLoading: isManifestLoading } = useBlogsManifestQuery();
+  const { data: apiPosts } = useBlogPostsQuery();
+  const { data: apiPost, isLoading: isPostLoading, isError: isPostError } = useBlogPostDetailQuery(slug);
+
+  const allPosts = useMemo<BlogPost[]>(() => {
+    if (apiPosts && apiPosts.length > 0) return apiPosts;
+    if (manifestPosts && manifestPosts.length > 0) return manifestPosts;
+    return [];
+  }, [apiPosts, manifestPosts]);
+
+  const post = useMemo<BlogPost | null>(() => {
+    if (apiPost) return apiPost;
+    if (!slug) return null;
+    return (
+      apiPosts?.find((b) => b.slug === slug) ||
+      manifestPosts?.find((b) => b.slug === slug) ||
+      null
+    );
+  }, [apiPost, apiPosts, manifestPosts, slug]);
+
+  const loading = !post && (isPostLoading || isManifestLoading);
+  const error = !post && !loading && (isPostError || !apiPost);
 
   useEffect(() => {
     if (slug) {
       recordBlogViewAction(slug);
     }
   }, [slug, recordBlogViewAction]);
-
-  useEffect(() => {
-    if (!slug) return;
-    setLoading(true);
-    setError(null);
-
-    // 1. Fast local hydration: Attempt to load from /blogs-manifest.json immediately
-    fetch('/blogs-manifest.json')
-      .then((r) => r.json())
-      .then((manifest: BlogPost[]) => {
-        if (Array.isArray(manifest)) {
-          setAllPosts(manifest);
-          const found = manifest.find((b) => b.slug === slug);
-          if (found) {
-            setPost(found);
-            setLoading(false);
-          }
-        }
-      })
-      .catch(() => {});
-
-    // 2. Fetch fresh dynamic data from backend API
-    api.getBlogPostBySlug(slug)
-      .then((res: any) => {
-        if (res && res.data) {
-          setPost(res.data);
-          setError(null);
-        } else if (!post) {
-          setError('Article not found.');
-        }
-      })
-      .catch((err) => {
-        console.error('Error fetching blog post:', err);
-        setPost((current) => {
-          if (!current) {
-            setError('Article not found or could not be loaded.');
-          }
-          return current;
-        });
-      })
-      .finally(() => setLoading(false));
-  }, [slug]);
 
   const currentIndex = useMemo(() => {
     return allPosts.findIndex((p) => p.slug === slug);
@@ -199,18 +182,16 @@ export const BlogPostPage: React.FC = () => {
 
   if (loading) {
     return (
-      <DoodleLayout>
-        <div className="max-w-3xl mx-auto py-24 text-center space-y-3">
-          <div className="w-8 h-8 border-2 border-[#8b2323] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-stone-500 font-mono">Loading technical publication...</p>
-        </div>
-      </DoodleLayout>
+      <div className="max-w-3xl mx-auto py-24 text-center space-y-3">
+        <div className="w-8 h-8 border-2 border-[#8b2323] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-xs text-stone-500 font-mono">Loading technical publication...</p>
+      </div>
     );
   }
 
   if (error || !post) {
     return (
-      <DoodleLayout>
+      <>
         <PageSeo
           title="Article Not Found | Pranav Shende"
           description="The requested technical article does not exist or has been archived."
@@ -233,7 +214,7 @@ export const BlogPostPage: React.FC = () => {
             </Link>
           </div>
         </div>
-      </DoodleLayout>
+      </>
     );
   }
 
@@ -250,7 +231,7 @@ export const BlogPostPage: React.FC = () => {
   const isResearchLumpy = post.slug === 'ai-veterinary-healthcare-lumpy-skin-disease-detection';
 
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title={post.seoTitle || `${post.title} | Pranav Shende`}
         description={cleanDescription}
@@ -658,7 +639,12 @@ export const BlogPostPage: React.FC = () => {
                 Medium
               </a>
               <span>•</span>
-              <Link to="/projects" className="hover:underline">
+              <Link
+                to="/projects"
+                onMouseEnter={() => prefetchRoute('/projects', queryClient)}
+                onFocus={() => prefetchRoute('/projects', queryClient)}
+                className="hover:underline"
+              >
                 Featured Projects
               </Link>
             </div>
@@ -671,6 +657,8 @@ export const BlogPostPage: React.FC = () => {
             {prevPost ? (
               <Link
                 to={`/blog/${prevPost.slug}`}
+                onMouseEnter={() => prefetchRoute(`/blog/${prevPost.slug}`, queryClient)}
+                onFocus={() => prefetchRoute(`/blog/${prevPost.slug}`, queryClient)}
                 className="p-4 rounded-2xl bg-white/95 dark:bg-[#181920]/95 border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[0.5px] hover:translate-y-[0.5px] transition-all space-y-1 block group"
               >
                 <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 uppercase tracking-wider flex items-center gap-1 font-bold">
@@ -686,6 +674,8 @@ export const BlogPostPage: React.FC = () => {
             {nextPost ? (
               <Link
                 to={`/blog/${nextPost.slug}`}
+                onMouseEnter={() => prefetchRoute(`/blog/${nextPost.slug}`, queryClient)}
+                onFocus={() => prefetchRoute(`/blog/${nextPost.slug}`, queryClient)}
                 className="p-4 rounded-2xl bg-white/95 dark:bg-[#181920]/95 border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000] hover:shadow-[1px_1px_0px_#1c1917] hover:translate-x-[0.5px] hover:translate-y-[0.5px] transition-all space-y-1 block text-right group sm:ml-auto w-full"
               >
                 <span className="text-[10px] font-mono text-stone-400 dark:text-stone-500 uppercase tracking-wider flex items-center justify-end gap-1 font-bold">
@@ -706,7 +696,12 @@ export const BlogPostPage: React.FC = () => {
             <h3 className="font-bold text-sm font-serif text-stone-900 dark:text-stone-100">
               Related Engineering Projects
             </h3>
-            <Link to="/projects" className="text-xs font-bold text-[#8b2323] dark:text-rose-400 flex items-center gap-1 hover:underline">
+            <Link
+              to="/projects"
+              onMouseEnter={() => prefetchRoute('/projects', queryClient)}
+              onFocus={() => prefetchRoute('/projects', queryClient)}
+              className="text-xs font-bold text-[#8b2323] dark:text-rose-400 flex items-center gap-1 hover:underline"
+            >
               <span>View All</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </Link>
@@ -753,6 +748,8 @@ export const BlogPostPage: React.FC = () => {
         <div className="pt-4 flex justify-between items-center text-xs">
           <Link
             to="/blog"
+            onMouseEnter={() => prefetchRoute('/blog', queryClient)}
+            onFocus={() => prefetchRoute('/blog', queryClient)}
             className="inline-flex items-center gap-1.5 font-semibold text-stone-600 dark:text-stone-300 hover:text-[#8b2323] dark:hover:text-rose-400 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -767,7 +764,7 @@ export const BlogPostPage: React.FC = () => {
           </Link>
         </div>
       </div>
-    </DoodleLayout>
+    </>
   );
 };
 

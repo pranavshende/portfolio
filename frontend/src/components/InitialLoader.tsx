@@ -16,13 +16,17 @@ export const InitialLoader: React.FC<InitialLoaderProps> = ({ onComplete }) => {
       preLoader.remove();
     }
 
-    // Calibrated quick display duration (400ms + 250ms fade) without blocking LCP
+    // Crisp brief reveal on very first session visit (180ms + 180ms fade) without blocking interaction
+    let completeTimer: ReturnType<typeof setTimeout>;
     const timer = setTimeout(() => {
       setIsVisible(false);
-      setTimeout(onComplete, 250);
-    }, 400);
+      completeTimer = setTimeout(onComplete, 180);
+    }, 180);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (completeTimer) clearTimeout(completeTimer);
+    };
   }, [onComplete]);
 
   return (
@@ -33,7 +37,7 @@ export const InitialLoader: React.FC<InitialLoaderProps> = ({ onComplete }) => {
           className="fixed inset-0 z-[100] flex items-center justify-center select-none overflow-hidden bg-[#f6eee3] dark:bg-[#121316] pointer-events-none"
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25, ease: "easeInOut" }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
         >
           {/* Subtle Washi Background using shared CSS rule (zero extra network load) */}
           <div className="absolute inset-0 global-site-bg opacity-70 dark:opacity-40" />

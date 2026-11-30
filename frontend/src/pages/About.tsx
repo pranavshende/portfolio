@@ -1,6 +1,5 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { DoodleLayout } from '@/components/DoodleLayout';
 import { PageSeo } from '@/components/PageSeo';
 import profilePhoto from '../photo/IMG_20240323_152847.webp';
 import { 
@@ -53,7 +52,7 @@ export const About: React.FC = () => {
   const emailUrl = "https://mail.google.com/mail/?view=cm&fs=1&to=pranavshende97@gmail.com";
 
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title="About Pranav Shende | Full Stack Developer & AI Engineer"
         description="Pranav Shende is a Full Stack Developer and Forward Deployed Engineer based in Nagpur, India specializing in backend engineering, AI systems, RAG, and scalable system architecture."
@@ -370,7 +369,7 @@ export const About: React.FC = () => {
           />
         </div>
       </section>
-    </DoodleLayout>
+    </>
   );
 };
 

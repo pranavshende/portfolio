@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Github, ExternalLink, Star, GitFork, ArrowUpRight, Search, 
   Layers, Sparkles, Code2, Terminal, Filter, CheckCircle2, Lock, Smartphone, Eye
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { DoodleLayout } from '@/components/DoodleLayout';
+import { useQueryClient } from '@tanstack/react-query';
 import { PageSeo } from '@/components/PageSeo';
 import useAnalytics from '@/hooks/useAnalytics';
 import useProjectStats from '@/hooks/useProjectStats';
-import { api } from '@/lib/api';
+import { useProjectsQuery, useGithubReposQuery } from '@/hooks/usePortfolioQueries';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import { LoadingThumbnail, resolveCustomPhoto } from '@/components/LoadingThumbnail';
 import jarvisBanner from '@/photo/jarvis_banner.webp';
 import electropathyBanner from '@/photo/electropathy_banner.webp';
@@ -388,115 +389,118 @@ interface ProjectItem {
   viewCount?: number;
 }
 
+const resolveProjectThumbnail = (p: any): string | undefined => {
+  // Prioritize the card thumbnail (featuredThumbnailUrl || thumbnailUrl || bannerUrl) so it reuses browser cache from Home
+  const raw = p.featuredThumbnailUrl || p.thumbnailUrl || p.bannerUrl || p.projectPageThumbnailUrl || p.imageUrl || p.coverImageUrl;
+  return resolveCustomPhoto(raw) || undefined;
+};
+
 export const ProjectsPage: React.FC = () => {
   useAnalytics();
+  const queryClient = useQueryClient();
   const { getProjectViews, recordView: recordProjectView } = useProjectStats();
-  const [repos, setRepos] = useState<ProjectItem[]>(DEFAULT_FLAGSHIPS);
-  const [loading, setLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'flagship' | 'ai' | 'algorithms'>('all');
 
-  useEffect(() => {
-    const resolveProjectThumbnail = (p: any): string | undefined => {
-      // Prioritize the card thumbnail (featuredThumbnailUrl || thumbnailUrl || bannerUrl) so it reuses browser cache from Home
-      const raw = p.featuredThumbnailUrl || p.thumbnailUrl || p.bannerUrl || p.projectPageThumbnailUrl || p.imageUrl || p.coverImageUrl;
-      return resolveCustomPhoto(raw) || undefined;
-    };
+  const { data: dbProjects, isLoading: isProjectsLoading } = useProjectsQuery();
+  const { data: ghRepos, isLoading: isGithubLoading } = useGithubReposQuery();
 
-    Promise.allSettled([
-      api.getProjects(),
-      fetch('https://api.github.com/users/pranavshende/repos?per_page=100&sort=updated').then(r => r.json())
-    ]).then(([dbResult, ghResult]) => {
-      const items: ProjectItem[] = [];
-      const seenNames = new Set<string>();
+  const repos = useMemo<ProjectItem[]>(() => {
+    if (!dbProjects && !ghRepos) return DEFAULT_FLAGSHIPS;
 
-      // 1. Process Database / CMS Projects First (Tier 1 Flagships)
-      if (dbResult.status === 'fulfilled' && dbResult.value?.data && Array.isArray(dbResult.value.data)) {
-        dbResult.value.data.forEach((p: any) => {
-          const slugName = (p.slug || p.id).toLowerCase();
-          seenNames.add(slugName);
-          if (p.githubUrl) {
-            const parts = p.githubUrl.split('/');
-            const repoSlug = parts[parts.length - 1]?.toLowerCase();
-            if (repoSlug) seenNames.add(repoSlug);
-          }
+    const items: ProjectItem[] = [];
+    const seenNames = new Set<string>();
+
+    // 1. Process Database / CMS Projects First (Tier 1 Flagships)
+    if (Array.isArray(dbProjects)) {
+      dbProjects.forEach((p: any) => {
+        const slugName = (p.slug || p.id).toLowerCase();
+        seenNames.add(slugName);
+        if (p.githubUrl) {
+          const parts = p.githubUrl.split('/');
+          const repoSlug = parts[parts.length - 1]?.toLowerCase();
+          if (repoSlug) seenNames.add(repoSlug);
+        }
+
+        items.push({
+          id: p.id,
+          name: p.slug || p.title,
+          title: p.title,
+          category: p.category || 'Software Engineering',
+          tier: 1,
+          description: p.description || p.subtitle || '',
+          tech: Array.isArray(p.techStack) ? p.techStack : [],
+          badge: p.badge || (p.featured || p.isFeatured ? 'Featured' : 'Live Production'),
+          demoUrl: p.demoUrl || p.liveDemoUrl,
+          githubUrl: p.githubUrl || 'https://github.com/pranavshende',
+          image: resolveProjectThumbnail(p),
+          stars: 1,
+          forks: 0,
+          language: Array.isArray(p.techStack) && p.techStack[0] ? p.techStack[0] : 'TypeScript',
+          updatedAt: p.updatedAt || '2026-11-08',
+          isFork: false,
+          viewCount: typeof p.viewCount === 'number' ? p.viewCount : (Number(p.viewCount) || 0),
+        });
+      });
+    }
+
+    // 2. Process GitHub Repositories
+    if (Array.isArray(ghRepos)) {
+      ghRepos
+        .filter((r: any) => r.name !== 'pranavshende') // Hide GitHub profile README repo
+        .forEach((r: any) => {
+          const lowerName = r.name.toLowerCase();
+          if (seenNames.has(lowerName)) return; // Already represented by DB project
+
+          const meta: RepoMeta = REPO_REGISTRY[r.name] || {
+            title: r.name,
+            category: r.fork ? 'Open-Source Fork' : 'Software Repository',
+            tier: r.fork ? 3 : 2,
+            description: r.description || 'Public software engineering repository on GitHub.',
+            tech: [r.language || 'Code'].filter(Boolean),
+            badge: r.fork ? 'Forked Repo' : (r.stargazers_count > 0 ? 'Starred' : undefined),
+            demoUrl: undefined,
+            image: undefined,
+          };
 
           items.push({
-            id: p.id,
-            name: p.slug || p.title,
-            title: p.title,
-            category: p.category || 'Software Engineering',
-            tier: 1,
-            description: p.description || p.subtitle || '',
-            tech: Array.isArray(p.techStack) ? p.techStack : [],
-            badge: p.badge || (p.featured || p.isFeatured ? 'Featured' : 'Live Production'),
-            demoUrl: p.demoUrl || p.liveDemoUrl,
-            githubUrl: p.githubUrl || 'https://github.com/pranavshende',
-            image: resolveProjectThumbnail(p),
-            stars: 1,
-            forks: 0,
-            language: Array.isArray(p.techStack) && p.techStack[0] ? p.techStack[0] : 'TypeScript',
-            updatedAt: p.updatedAt || '2026-11-08',
-            isFork: false,
-            viewCount: typeof p.viewCount === 'number' ? p.viewCount : (Number(p.viewCount) || 0),
+            id: r.id,
+            name: r.name,
+            title: meta.title || r.name,
+            category: meta.category,
+            tier: meta.tier,
+            description: meta.description || r.description || 'Public engineering repository on GitHub.',
+            tech: meta.tech && meta.tech.length > 0 ? meta.tech : [r.language || 'Code'],
+            badge: meta.badge,
+            demoUrl: meta.demoUrl,
+            githubUrl: r.html_url,
+            image: meta.image,
+            stars: r.stargazers_count || 0,
+            forks: r.forks_count || 0,
+            language: r.language || 'TypeScript',
+            updatedAt: r.pushed_at,
+            isFork: r.fork,
           });
+          seenNames.add(lowerName);
         });
-      }
+    }
 
-      // 2. Process GitHub Repositories
-      if (ghResult.status === 'fulfilled' && Array.isArray(ghResult.value)) {
-        ghResult.value
-          .filter((r: any) => r.name !== 'pranavshende') // Hide GitHub profile README repo
-          .forEach((r: any) => {
-            const lowerName = r.name.toLowerCase();
-            if (seenNames.has(lowerName)) return; // Already represented by DB project
+    if (items.length === 0) return DEFAULT_FLAGSHIPS;
 
-            const meta: RepoMeta = REPO_REGISTRY[r.name] || {
-              title: r.name,
-              category: r.fork ? 'Open-Source Fork' : 'Software Repository',
-              tier: r.fork ? 3 : 2,
-              description: r.description || 'Public software engineering repository on GitHub.',
-              tech: [r.language || 'Code'].filter(Boolean),
-              badge: r.fork ? 'Forked Repo' : (r.stargazers_count > 0 ? 'Starred' : undefined),
-              demoUrl: undefined,
-              image: undefined,
-            };
+    // Sort: Jarvis strictly #1 -> Tier 1 -> Tier 2 -> Tier 3
+    items.sort((a, b) => {
+      const isJarvisA = a.name.toLowerCase().includes('jarvis') || a.title.toLowerCase().includes('jarvis');
+      const isJarvisB = b.name.toLowerCase().includes('jarvis') || b.title.toLowerCase().includes('jarvis');
+      if (isJarvisA && !isJarvisB) return -1;
+      if (!isJarvisA && isJarvisB) return 1;
+      if (a.tier !== b.tier) return a.tier - b.tier;
+      return b.stars - a.stars;
+    });
 
-            items.push({
-              id: r.id,
-              name: r.name,
-              title: meta.title || r.name,
-              category: meta.category,
-              tier: meta.tier,
-              description: meta.description || r.description || 'Public engineering repository on GitHub.',
-              tech: meta.tech && meta.tech.length > 0 ? meta.tech : [r.language || 'Code'],
-              badge: meta.badge,
-              demoUrl: meta.demoUrl,
-              githubUrl: r.html_url,
-              image: meta.image,
-              stars: r.stargazers_count || 0,
-              forks: r.forks_count || 0,
-              language: r.language || 'TypeScript',
-              updatedAt: r.pushed_at,
-              isFork: r.fork,
-            });
-            seenNames.add(lowerName);
-          });
-      }
+    return items;
+  }, [dbProjects, ghRepos]);
 
-      // Sort: Jarvis strictly #1 -> Tier 1 -> Tier 2 -> Tier 3
-      items.sort((a, b) => {
-        const isJarvisA = a.name.toLowerCase().includes('jarvis') || a.title.toLowerCase().includes('jarvis');
-        const isJarvisB = b.name.toLowerCase().includes('jarvis') || b.title.toLowerCase().includes('jarvis');
-        if (isJarvisA && !isJarvisB) return -1;
-        if (!isJarvisA && isJarvisB) return 1;
-        if (a.tier !== b.tier) return a.tier - b.tier;
-        return b.stars - a.stars;
-      });
-
-      setRepos(items);
-    }).finally(() => setLoading(false));
-  }, []);
+  const loading = (isProjectsLoading || isGithubLoading) && repos.length === 0;
 
   // Filtered repositories based on search and category tab
   const filteredRepos = useMemo(() => {
@@ -541,7 +545,7 @@ export const ProjectsPage: React.FC = () => {
   const tier3Projects = useMemo(() => filteredRepos.filter((r) => r.tier === 3), [filteredRepos]);
 
   return (
-    <DoodleLayout>
+    <>
       <PageSeo
         title="All Projects & Engineering Repositories | Pranav Shende"
         description="Explore the complete engineering portfolio of Pranav Shende — featuring autonomous AI platforms, RAG systems, distributed Kafka pipelines, and edge computing architectures."
@@ -766,6 +770,8 @@ export const ProjectsPage: React.FC = () => {
                             <Link
                               to={`/projects/${csSlug}`}
                               onClick={() => recordProjectView(p.name)}
+                              onMouseEnter={() => prefetchRoute(`/projects/${csSlug}`, queryClient)}
+                              onFocus={() => prefetchRoute(`/projects/${csSlug}`, queryClient)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border-2 border-stone-900 dark:border-stone-700 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 text-amber-950 dark:text-amber-200 text-xs font-bold shadow-[1.5px_1.5px_0px_#1c1917] hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
                             >
                               <ArrowUpRight className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
@@ -959,7 +965,7 @@ export const ProjectsPage: React.FC = () => {
           )}
         </div>
       )}
-    </DoodleLayout>
+    </>
   );
 };
 
