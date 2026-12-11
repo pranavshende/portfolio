@@ -748,9 +748,9 @@ export const Home: React.FC = () => {
           {renderHeroGreeting(siteSettings.heroGreeting)}
         </h1>
 
-        <div className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/95 dark:bg-[#181920]/95 border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000]">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <span className="text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100">
+        <div className="mt-3.5 inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white/95 dark:bg-[#181920]/95 border-2 border-stone-900 dark:border-stone-700 shadow-[3px_3px_0px_#1c1917] dark:shadow-[3px_3px_0px_#000000]">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <span className="text-base sm:text-lg md:text-xl font-extrabold text-stone-900 dark:text-stone-100 tracking-tight">
             Intern Technologist @ <span className="text-[#8b2323] dark:text-rose-400">Truliacare</span> (Kratin Software Solutions Pvt. Ltd.)
           </span>
         </div>
