@@ -24,7 +24,7 @@ const experiences: Experience[] = [
   {
     company: "NK SkillEdge Pvt. Ltd.",
     role: "Android Development Intern & Full Stack Developer",
-    period: "May 2026 – Present",
+    period: "May 2026 – Dec 2026",
     location: "Nagpur, India",
     bullets: [
       "Spearheaded core development of JanSampark, a smart civic grievance platform, engineering 25+ frontend modules using React Native.",
@@ -35,7 +35,7 @@ const experiences: Experience[] = [
   {
     company: "IT Daksh",
     role: "Data Analyst Intern (Solar Sales Intelligence)",
-    period: "Jan 2026 – Present",
+    period: "Jan 2026 – Dec 2026",
     location: "PI: Ms. Pooja Arora",
     bullets: [
       "Analyzed 10+ years (2014–2024) of solar installation metrics across 36+ Indian states/UTs using Python and PostgreSQL.",

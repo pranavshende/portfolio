@@ -307,7 +307,7 @@ export const About: React.FC = () => {
           <div className="p-5 rounded-3xl border-2 border-stone-900 dark:border-stone-700 bg-white/95 dark:bg-[#181920]/95 shadow-[3.5px_3.5px_0px_#1c1917] dark:shadow-[3.5px_3.5px_0px_#000000] space-y-1.5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">NK SkillEdge Pvt. Ltd.</h3>
-              <span className="font-mono text-[10px] font-bold text-stone-500">May 2026 – Present</span>
+              <span className="font-mono text-[10px] font-bold text-stone-500">May 2026 – Dec 2026</span>
             </div>
             <p className="text-xs text-[#8b2323] dark:text-rose-400 font-bold">Android Development Intern &amp; Full Stack Developer</p>
             <ul className="text-xs text-stone-600 dark:text-stone-400 space-y-1 font-sans pt-1">
@@ -320,7 +320,7 @@ export const About: React.FC = () => {
           <div className="p-5 rounded-3xl border-2 border-stone-900 dark:border-stone-700 bg-white/95 dark:bg-[#181920]/95 shadow-[3.5px_3.5px_0px_#1c1917] dark:shadow-[3.5px_3.5px_0px_#000000] space-y-1.5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">IT Daksh</h3>
-              <span className="font-mono text-[10px] font-bold text-stone-500">Jan 2026 – Present</span>
+              <span className="font-mono text-[10px] font-bold text-stone-500">Jan 2026 – Dec 2026</span>
             </div>
             <p className="text-xs text-amber-700 dark:text-amber-400 font-bold">Data Analyst Intern (Solar Sales Intelligence)</p>
             <ul className="text-xs text-stone-600 dark:text-stone-400 space-y-1 font-sans pt-1">
