@@ -13,6 +13,15 @@ interface Experience {
 
 const experiences: Experience[] = [
   {
+    company: "Truliacare (Kratin Software Solutions Pvt. Ltd.)",
+    role: "Intern Technologist",
+    period: "Dec 2026 – Present",
+    location: "Nagpur, India",
+    bullets: [
+      "Working as an Intern Technologist on healthcare technology solutions and software engineering initiatives at Truliacare.",
+    ]
+  },
+  {
     company: "NK SkillEdge Pvt. Ltd.",
     role: "Android Development Intern & Full Stack Developer",
     period: "May 2026 – Present",

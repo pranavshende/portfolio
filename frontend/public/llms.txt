@@ -4,7 +4,7 @@
 > Specializing in Autonomous AI Systems, Model Context Protocol (MCP), Retrieval-Augmented Generation (RAG), and Scalable Distributed Systems.
 
 ## Profile Summary
-Pranav Shende is an Indian software engineer, Forward Deployed Engineer, and IEEE-published researcher currently pursuing his Bachelor of Technology (B.Tech) in Information Technology at St. Vincent Pallotti College of Engineering & Technology (SVPCET), Nagpur (Batch 2023–2027). He has architected and shipped production systems across enterprise AI, distributed food logistics, clean-tech big data, and offline-first edge veterinary computer vision.
+Pranav Shende is an Intern Technologist at Truliacare (Kratin Software Solutions Pvt. Ltd.), Indian software engineer, Forward Deployed Engineer, and IEEE-published researcher currently pursuing his Bachelor of Technology (B.Tech) in Information Technology at St. Vincent Pallotti College of Engineering & Technology (SVPCET), Nagpur (Batch 2023–2027). He has architected and shipped production systems across enterprise AI, distributed food logistics, clean-tech big data, and offline-first edge veterinary computer vision.
 
 - Website: https://pranavshende.online/
 - About Page: https://pranavshende.online/about

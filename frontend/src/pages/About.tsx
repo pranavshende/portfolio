@@ -295,6 +295,17 @@ export const About: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="p-5 rounded-3xl border-2 border-stone-900 dark:border-stone-700 bg-white/95 dark:bg-[#181920]/95 shadow-[3.5px_3.5px_0px_#1c1917] dark:shadow-[3.5px_3.5px_0px_#000000] space-y-1.5">
             <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">Truliacare (Kratin Software Solutions Pvt. Ltd.)</h3>
+              <span className="font-mono text-[10px] font-bold text-stone-500">Dec 2026 – Present</span>
+            </div>
+            <p className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">Intern Technologist</p>
+            <ul className="text-xs text-stone-600 dark:text-stone-400 space-y-1 font-sans pt-1">
+              <li>• Contributing as an Intern Technologist on healthcare technology and software engineering initiatives at Truliacare.</li>
+            </ul>
+          </div>
+
+          <div className="p-5 rounded-3xl border-2 border-stone-900 dark:border-stone-700 bg-white/95 dark:bg-[#181920]/95 shadow-[3.5px_3.5px_0px_#1c1917] dark:shadow-[3.5px_3.5px_0px_#000000] space-y-1.5">
+            <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">NK SkillEdge Pvt. Ltd.</h3>
               <span className="font-mono text-[10px] font-bold text-stone-500">May 2026 – Present</span>
             </div>
